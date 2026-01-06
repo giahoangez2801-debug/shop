@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Cửa Hàng Mini</title>
+<style>
+    body { font-family: Arial; background: #f5f5f5; padding:20px; margin:0; }
+    h1, h2 { text-align:center; color:#333; }
+    #user { font-weight:bold; text-align:center; margin-bottom:10px; }
+    .products { display:flex; justify-content:center; flex-wrap:wrap; gap:20px; margin-top:20px; }
+    .product { background:white; border-radius:12px; box-shadow:0 4px 10px rgba(0,0,0,0.1); width:200px; padding:15px; text-align:center; transition:transform 0.2s; }
+    .product:hover { transform:translateY(-5px); }
+    .product-img { width:150px; height:150px; object-fit:cover; margin-bottom:10px; border-radius:8px; }
+    button { background:#28a745; color:white; border:none; padding:10px 15px; border-radius:6px; font-weight:bold; cursor:pointer; transition:0.2s; }
+    button:hover { background:#218838; }
+    #cart { max-width:400px; margin:20px auto; background:white; padding:15px; border-radius:12px; box-shadow:0 4px 10px rgba(0,0,0,0.1); }
+    #cart li { display:flex; justify-content:space-between; margin-bottom:8px; font-weight:bold; }
+    #cart button { padding:3px 6px; font-size:12px; margin-left:3px; }
+    .cart-actions button { padding:10px 15px; border-radius:6px; color:white; border:none; font-weight:bold; cursor:pointer; }
+    .cart-actions .clear { background:#dc3545; }
+    .cart-actions .checkout { background:#007bff; margin-left:10px; }
+    #login-container { text-align:center; margin-top:50px; }
+    #login-container input { padding:10px; width:200px; border-radius:6px; border:1px solid #ccc; }
+    #login-container button { margin-top:10px; }
+</style>
+</head>
+<body>
+
+<!-- FORM LOGIN -->
+<div id="login-container">
+    <h2>Đăng nhập để vào cửa hàng</h2>
+    <input type="text" id="login-username" placeholder="Tên người dùng"><br><br>
+    <input type="password" id="login-password" placeholder="Mật khẩu"><br><br>
+    <button onclick="login()">Đăng nhập</button>
+</div>
+
+<!-- SHOP -->
+<div id="shop" style="display:none;">
+    <h1>🛒 Cửa Hàng Mini</h1>
+    <p id="user"></p>
+    <h2>🧾 Tổng tiền: <span id="total">0</span> đ</h2>
+
+    <div class="products" id="products"></div>
+
+    <h2>🛒 Giỏ hàng</h2>
+    <ul id="cart"></ul>
+
+    <div class="cart-actions">
+        <button class="clear" onclick="clearCart()">Xóa toàn bộ giỏ hàng</button>
+        <button class="checkout" onclick="checkout()">Thanh toán</button>
+    </div>
+</div>
+
+<script>
+    // ===== Dữ liệu user demo
+    const users = [
+        {username: "admin", password: "123"},
+        {username: "khanhlinh", password: "0411"}
+    ];
+
+    // ===== Sản phẩm
+    const products = [
+        {name: "Áo thun", price: 100000, img: "ao.png"},
+        {name: "Quần jean", price: 200000, img: "quan.png"},
+        {name: "Mũ lưỡi trai", price: 50000, img: "mu.png"}
+    ];
+
+    // Giỏ hàng theo user
+    let currentUser = "";
+    let cart = [];
+
+    // ===== LOGIN
+    function login() {
+        const username = document.getElementById("login-username").value.trim();
+        const password = document.getElementById("login-password").value.trim();
+
+        if(!username || !password) { alert("Vui lòng nhập đầy đủ!"); return; }
+
+        const userFound = users.find(u => u.username === username && u.password === password);
+        if(userFound) {
+            alert("Đăng nhập thành công!");
+            currentUser = username;
+            localStorage.setItem("currentUser", currentUser);
+            // Lấy giỏ hàng của user nếu có
+            cart = JSON.parse(localStorage.getItem("cart_" + currentUser)) || [];
+
+            document.getElementById("login-container").style.display = "none";
+            document.getElementById("shop").style.display = "block";
+            document.getElementById("user").innerText = "Xin chào, " + currentUser;
+            renderProducts();
+            renderCart();
+        } else {
+            alert("Tên người dùng hoặc mật khẩu không đúng!");
+        }
+    }
+
+    // ===== RENDER SẢN PHẨM
+    function renderProducts() {
+        const container = document.getElementById("products");
+        container.innerHTML = "";
+        products.forEach(p => {
+            const div = document.createElement("div");
+            div.className = "product";
+            div.innerHTML = `
+                <img src="${p.img}" alt="${p.name}" class="product-img">
+                <h3>${p.name}</h3>
+                <p>${p.price.toLocaleString()} đ</p>
+                <button onclick="buy('${p.name}', ${p.price})">Mua</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    // ===== THÊM VÀO GIỎ HÀNG
+    function buy(name, price) {
+        const item = cart.find(i => i.name === name);
+        if(item) item.qty++;
+        else cart.push({name, price, qty:1});
+        renderCart();
+        saveCart();
+    }
+
+    // ===== TĂNG/ GIẢM SỐ LƯỢNG
+    function changeQty(name, amount) {
+        const item = cart.find(i => i.name === name);
+        if(item) {
+            item.qty += amount;
+            if(item.qty <= 0) cart = cart.filter(i => i.name !== name);
+            renderCart();
+            saveCart();
+        }
+    }
+
+    // ===== RENDER GIỎ HÀNG
+    function renderCart() {
+        const ul = document.getElementById("cart");
+        ul.innerHTML = "";
+        let total = 0;
+        cart.forEach(item => {
+            total += item.price * item.qty;
+            ul.innerHTML += `
+                <li>
+                    ${item.name} - ${item.qty} x ${item.price.toLocaleString()} đ
+                    <button onclick="changeQty('${item.name}', 1)">+</button>
+                    <button onclick="changeQty('${item.name}', -1)">-</button>
+                </li>
+            `;
+        });
+        document.getElementById("total").innerText = total.toLocaleString();
+    }
+
+    // ===== LƯU GIỎ HÀNG
+    function saveCart() {
+        localStorage.setItem("cart_" + currentUser, JSON.stringify(cart));
+    }
+
+    // ===== XÓA GIỎ HÀNG
+    function clearCart() {
+        if(confirm("Bạn có chắc muốn xóa toàn bộ giỏ hàng không?")) {
+            cart = [];
+            renderCart();
+            saveCart();
+        }
+    }
+
+    // ===== THANH TOÁN
+    function checkout() {
+        if(cart.length === 0) { alert("Giỏ hàng của bạn đang trống!"); return; }
+        const total = cart.reduce((sum, item) => sum + item.price*item.qty, 0);
+        alert(`Cảm ơn ${currentUser} đã thanh toán ${total.toLocaleString()} đ!`);
+        cart = [];
+        renderCart();
+        saveCart();
+    }
+
+    // ===== TỰ ĐỘNG LOGIN NẾU ĐÃ LOGIN TRƯỚC
+    // Khi login thành công
+currentUser = username;
+// localStorage.setItem("currentUser", currentUser); // BỎ ĐI
+
+// Khi lưu giỏ hàng
+localStorage.setItem("cart_" + currentUser, JSON.stringify(cart));
+
+</script>
+
+</body>
+</html>
